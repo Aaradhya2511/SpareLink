@@ -1,0 +1,6 @@
+{
+  "name": "SpareLink",
+  "description": "Industrial spare-part matching platform connecting factories with nearby suppliers using Gemini AI and real-time Firestore inventory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

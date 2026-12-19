@@ -1,0 +1,333 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Global Hardened Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aaradhy6.chaudhari8b@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // ---- Validation Blueprints (no existing()/diff() inside helpers) ----
+    function isValidUser(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'companyName', 'city', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'companyName', 'city', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['factory', 'supplier', 'admin']
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['ownerUid', 'name', 'city', 'country', 'region', 'lat', 'lng', 'specialties', 'leadTimeHours', 'verified', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'name', 'city', 'country', 'region', 'lat', 'lng', 'specialties', 'leadTimeHours', 'verified', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.country is string && data.country.size() >= 2 && data.country.size() <= 80
+        && data.region is string && data.region.size() <= 80
+        && data.lat is number && data.lat >= -90 && data.lat <= 90
+        && data.lng is number && data.lng >= -180 && data.lng <= 180
+        && data.specialties is list && data.specialties.size() >= 1 && data.specialties.size() <= 8
+        && data.specialties.hasOnly(['bearings', 'belts', 'sensors', 'valves', 'electrical'])
+        && data.leadTimeHours is number && data.leadTimeHours >= 0 && data.leadTimeHours <= 720
+        && data.verified is bool
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplierContact(data) {
+      return data.keys().hasAll(['ownerUid', 'email', 'phone', 'address', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'email', 'phone', 'address', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.phone is string && data.phone.size() <= 60
+        && data.address is string && data.address.size() <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPart(data) {
+      return data.keys().hasAll(['supplierId', 'supplierName', 'ownerUid', 'partNumber', 'name', 'category', 'manufacturer', 'description', 'specs', 'unitPrice', 'currency', 'stockQty', 'reorderLevel', 'leadTimeHours', 'city', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['supplierId', 'supplierName', 'ownerUid', 'partNumber', 'name', 'category', 'manufacturer', 'description', 'specs', 'unitPrice', 'currency', 'stockQty', 'reorderLevel', 'leadTimeHours', 'city', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 2 && data.supplierName.size() <= 120
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.partNumber is string && data.partNumber.size() >= 2 && data.partNumber.size() <= 64
+        && data.partNumber.matches('^[A-Za-z0-9\\-_./ ]+$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.category in ['bearings', 'belts', 'sensors', 'valves', 'electrical']
+        && data.manufacturer is string && data.manufacturer.size() <= 80
+        && data.description is string && data.description.size() <= 600
+        && data.specs is map && data.specs.size() <= 20
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000
+        && data.currency in ['EUR', 'USD']
+        && data.stockQty is number && data.stockQty >= 0 && data.stockQty <= 1000000
+        && data.reorderLevel is number && data.reorderLevel >= 0 && data.reorderLevel <= 100000
+        && data.leadTimeHours is number && data.leadTimeHours >= 0 && data.leadTimeHours <= 720
+        && data.city is string && data.city.size() <= 80
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRequest(data) {
+      return data.keys().hasAll(['factoryUid', 'factoryName', 'supplierId', 'supplierOwnerUid', 'supplierName', 'partId', 'partNumber', 'partName', 'quantity', 'urgency', 'status', 'unitPriceAtRequest', 'notes', 'supplierResponseNote', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['factoryUid', 'factoryName', 'supplierId', 'supplierOwnerUid', 'supplierName', 'partId', 'partNumber', 'partName', 'quantity', 'urgency', 'status', 'unitPriceAtRequest', 'notes', 'supplierResponseNote', 'isDemo', 'createdAt', 'updatedAt'])
+        && data.factoryUid is string && data.factoryUid.size() >= 1 && data.factoryUid.size() <= 128
+        && data.factoryName is string && data.factoryName.size() >= 2 && data.factoryName.size() <= 120
+        && isValidId(data.supplierId)
+        && data.supplierOwnerUid is string && data.supplierOwnerUid.size() >= 1 && data.supplierOwnerUid.size() <= 128
+        && data.supplierName is string && data.supplierName.size() >= 2 && data.supplierName.size() <= 120
+        && isValidId(data.partId)
+        && data.partNumber is string && data.partNumber.size() >= 2 && data.partNumber.size() <= 64
+        && data.partName is string && data.partName.size() >= 2 && data.partName.size() <= 140
+        && data.quantity is number && data.quantity >= 1 && data.quantity <= 10000
+        && data.urgency in ['critical', 'urgent', 'standard']
+        && data.status in ['pending', 'accepted', 'rejected', 'dispatched', 'completed', 'cancelled']
+        && data.unitPriceAtRequest is number && data.unitPriceAtRequest >= 0 && data.unitPriceAtRequest <= 1000000
+        && data.notes is string && data.notes.size() <= 500
+        && data.supplierResponseNote is string && data.supplierResponseNote.size() <= 500
+        && data.isDemo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMetaSeed(data) {
+      return data.keys().hasAll(['seeded', 'seededBy', 'suppliersCount', 'partsCount', 'seededAt'])
+        && data.keys().hasOnly(['seeded', 'seededBy', 'suppliersCount', 'partsCount', 'seededAt'])
+        && data.seeded is bool
+        && data.seededBy is string && data.seededBy.size() <= 128
+        && data.suppliersCount is number && data.suppliersCount >= 0 && data.suppliersCount <= 100
+        && data.partsCount is number && data.partsCount >= 0 && data.partsCount <= 500
+        && data.seededAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+
+    // Admins registry (server-managed only)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Private user profiles (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          incoming().role in ['factory', 'supplier'] ||
+          (incoming().role == 'admin' && isAdmin())
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUser(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == existing().role && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'companyName', 'city', 'updatedAt'])) ||
+          isAdmin()
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Public supplier directory (contains zero PII)
+    match /suppliers/{supplierId} {
+      allow get: if isValidId(supplierId);
+      allow list: if resource.data.leadTimeHours >= 0;
+
+      allow create: if isVerifiedUser()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isAdmin() || (incoming().verified == false && incoming().isDemo == false));
+
+      allow update: if isVerifiedUser()
+        && isValidId(supplierId)
+        && isValidSupplier(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'country', 'region', 'lat', 'lng', 'specialties', 'leadTimeHours', 'updatedAt'])) ||
+          isAdmin()
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(supplierId) && (existing().ownerUid == request.auth.uid || isAdmin());
+
+      // Private supplier dispatch contact info (PII isolation)
+      match /private/{docId} {
+        allow get: if isValidId(supplierId) && isValidId(docId) && isSignedIn() && (
+          get(/databases/$(database)/documents/suppliers/$(supplierId)).data.ownerUid == request.auth.uid ||
+          isAdmin()
+        );
+        allow list: if false;
+        allow create, update: if isVerifiedUser()
+          && isValidId(supplierId)
+          && isValidId(docId)
+          && isValidSupplierContact(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            get(/databases/$(database)/documents/suppliers/$(supplierId)).data.ownerUid == request.auth.uid ||
+            isAdmin()
+          );
+        allow delete: if isAdmin() && isValidId(supplierId) && isValidId(docId);
+      }
+    }
+
+    // Industrial spare parts catalog (zero PII)
+    match /parts/{partId} {
+      allow get: if isValidId(partId);
+      allow list: if resource.data.stockQty >= 0;
+
+      allow create: if isVerifiedUser()
+        && isValidId(partId)
+        && isValidPart(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId))
+        && (
+          isAdmin() ||
+          (
+            incoming().isDemo == false &&
+            get(/databases/$(database)/documents/suppliers/$(incoming().supplierId)).data.ownerUid == request.auth.uid
+          )
+        );
+
+      allow update: if isVerifiedUser()
+        && isValidId(partId)
+        && isValidPart(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().supplierId == existing().supplierId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['unitPrice', 'stockQty', 'reorderLevel', 'leadTimeHours', 'description', 'specs', 'updatedAt'])) ||
+          isAdmin()
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(partId) && (existing().ownerUid == request.auth.uid || isAdmin());
+    }
+
+    // Spare-part requests (strictly scoped to factory owner, supplier owner, or admin)
+    match /requests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        existing().factoryUid == request.auth.uid ||
+        existing().supplierOwnerUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.factoryUid == request.auth.uid ||
+        resource.data.supplierOwnerUid == request.auth.uid ||
+        isAdmin()
+      );
+
+      allow create: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidRequest(incoming())
+        && incoming().factoryUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().isDemo == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/parts/$(incoming().partId))
+        && exists(/databases/$(database)/documents/suppliers/$(incoming().supplierId))
+        && get(/databases/$(database)/documents/suppliers/$(incoming().supplierId)).data.ownerUid == incoming().supplierOwnerUid;
+
+      allow update: if isVerifiedUser()
+        && isValidId(requestId)
+        && isValidRequest(incoming())
+        && incoming().factoryUid == existing().factoryUid
+        && incoming().supplierId == existing().supplierId
+        && incoming().supplierOwnerUid == existing().supplierOwnerUid
+        && incoming().partId == existing().partId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            // Factory can cancel only while still pending
+            existing().factoryUid == request.auth.uid &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            // Supplier can advance non-terminal workflow states
+            existing().supplierOwnerUid == request.auth.uid &&
+            !(existing().status in ['rejected', 'completed', 'cancelled']) &&
+            (
+              (existing().status == 'pending' && incoming().status in ['accepted', 'rejected']) ||
+              (existing().status == 'accepted' && incoming().status == 'dispatched') ||
+              (existing().status == 'dispatched' && incoming().status == 'completed')
+            ) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'supplierResponseNote', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(requestId);
+    }
+
+    // One-time demo seed metadata sentinel (admin only)
+    match /meta/{docId} {
+      allow get: if isValidId(docId) && isAdmin();
+      allow list: if false;
+      allow create, update: if isAdmin()
+        && isValidId(docId)
+        && isValidMetaSeed(incoming())
+        && incoming().seededBy == request.auth.uid
+        && incoming().seededAt == request.time;
+      allow delete: if false;
+    }
+  }
+}

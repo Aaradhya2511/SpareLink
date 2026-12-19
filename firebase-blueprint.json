@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Private SpareLink account profile with role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["factory", "supplier", "admin"] },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "companyName", "city", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Public industrial spare-part supplier directory profile (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "region": { "type": "string", "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "specialties": { "type": "array" },
+        "leadTimeHours": { "type": "number" },
+        "verified": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "name", "city", "country", "region", "lat", "lng", "specialties", "leadTimeHours", "verified", "isDemo", "createdAt", "updatedAt"]
+    },
+    "SupplierContact": {
+      "title": "SupplierContact",
+      "description": "Private supplier contact information isolated from public directory.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "address": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "email", "phone", "address", "updatedAt"]
+    },
+    "SparePart": {
+      "title": "SparePart",
+      "description": "Industrial spare-part listing with technical specs, pricing, and inventory levels.",
+      "type": "object",
+      "properties": {
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "partNumber": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[A-Za-z0-9\\-_./ ]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["bearings", "belts", "sensors", "valves", "electrical"] },
+        "manufacturer": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 600 },
+        "specs": { "type": "object" },
+        "unitPrice": { "type": "number" },
+        "currency": { "type": "string", "enum": ["INR", "EUR", "USD"] },
+        "stockQty": { "type": "number" },
+        "reorderLevel": { "type": "number" },
+        "leadTimeHours": { "type": "number" },
+        "city": { "type": "string", "maxLength": 80 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplierId", "supplierName", "ownerUid", "partNumber", "name", "category", "manufacturer", "description", "specs", "unitPrice", "currency", "stockQty", "reorderLevel", "leadTimeHours", "city", "isDemo", "createdAt", "updatedAt"]
+    },
+    "PartRequest": {
+      "title": "PartRequest",
+      "description": "Urgent or standard spare-part request from a factory to a supplier.",
+      "type": "object",
+      "properties": {
+        "factoryUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "factoryName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "supplierOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "supplierName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "partId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "partNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "partName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "quantity": { "type": "number" },
+        "urgency": { "type": "string", "enum": ["critical", "urgent", "standard"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "dispatched", "completed", "cancelled"] },
+        "unitPriceAtRequest": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "supplierResponseNote": { "type": "string", "maxLength": 500 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["factoryUid", "factoryName", "supplierId", "supplierOwnerUid", "supplierName", "partId", "partNumber", "partName", "quantity", "urgency", "status", "unitPriceAtRequest", "notes", "supplierResponseNote", "isDemo", "createdAt", "updatedAt"]
+    },
+    "MetaSeed": {
+      "title": "MetaSeed",
+      "description": "Sentinel flag tracking one-time demo seed completion.",
+      "type": "object",
+      "properties": {
+        "seeded": { "type": "boolean" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "suppliersCount": { "type": "number" },
+        "partsCount": { "type": "number" },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seeded", "seededBy", "suppliersCount", "partsCount", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account profiles with role and company details."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Public supplier directory profiles without PII."
+    },
+    "/suppliers/{supplierId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/SupplierContact" },
+      "description": "Private supplier contact information restricted to supplier owner and admin."
+    },
+    "/parts/{partId}": {
+      "schema": { "$ref": "#/entities/SparePart" },
+      "description": "Industrial spare parts inventory catalog."
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/PartRequest" },
+      "description": "Factory spare-part requests scoped to factory owner, supplier owner, and admin."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/MetaSeed" },
+      "description": "Administrative metadata and one-time demo seed sentinel."
+    }
+  }
+}
